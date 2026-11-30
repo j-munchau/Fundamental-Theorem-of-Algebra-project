@@ -2,6 +2,7 @@ import Mathlib.Algebra.Polynomial.Basic
 import Mathlib.FieldTheory.RatFunc.IntermediateField
 import FundamentalTheoremOfAlgebraProject.TheoremStatement.OurRealClosedField
 import Mathlib.Algebra.Group.Units.Defs
+import Mathlib.Tactic.Algebra.Basic
 import FundamentalTheoremOfAlgebraProject.ElementaryResults.ElementaryResults
 
 open Polynomial
@@ -20,50 +21,42 @@ lemma nonneg_square_root [LinearOrder R] [IsStrictOrderedRing R]
   rw [sq_abs, pow_two]
   exact hr
 
+lemma exists_sq_sub_sq_and_two_mul [LinearOrder R] [IsStrictOrderedRing R]
+      (hs : ∀ {z : R}, 0 ≤ z → IsSquare z) (a b : R) :
+      ∃ x y, x ^ 2 - y ^ 2 = a ∧ 2 * x * y = b := by
+  obtain ⟨r, hr_nonneg, hr_sq⟩ := nonneg_square_root hs (add_nonneg (sq_nonneg a) (sq_nonneg b))
+  have ha_sq_le : a ^ 2 ≤ r ^ 2 := le_of_add_le_of_nonneg_left hr_sq.le (sq_nonneg b)
+  obtain ⟨ha_lower, ha_upper⟩ := abs_le_of_sq_le_sq' ha_sq_le hr_nonneg
+  have h_add_nonneg :  0 ≤ (r + a) / 2 :=
+    div_nonneg (neg_le_iff_add_nonneg'.mp ha_lower) zero_le_two
+  have h_sub_nonneg : 0 ≤ (r - a) / 2 :=
+    div_nonneg (sub_nonneg_of_le ha_upper) zero_le_two
+  obtain ⟨x, hx⟩ := hs h_add_nonneg
+  obtain ⟨y, hy⟩ := hs h_sub_nonneg
+  rw [← pow_two] at hx hy
+  have h_diff_sq : x ^ 2 - y ^ 2 = a := by
+    rw [← hx, ← hy]
+    ring
+  have h_prod_sq : (2 * x * y) ^ 2 = b ^ 2 := by
+    calc
+      (2 * x * y) ^ 2 = 4 * x ^ 2 * y ^ 2 := by ring
+      _ = r ^ 2 - a ^ 2 := by rw [← hx, ← hy]; ring
+      _ = b ^ 2 := (eq_sub_of_add_eq' hr_sq).symm
+  rcases sq_eq_sq_iff_eq_or_eq_neg.mp h_prod_sq with hb | hb
+  · exact ⟨x, y, h_diff_sq, hb⟩
+  · refine ⟨-x, y, ?_, ?_⟩
+    · simpa only [neg_sq] using h_diff_sq
+    · rw [mul_neg, neg_mul, hb, neg_neg]
+
 theorem complex_isSquare [OurRealClosedField R] (hsq : i ^ 2 = -1) (gen : R⟮i⟯ = ⊤) (z : C) :
         IsSquare z := by
-  obtain ⟨_, _, h⟩ := OurRealClosedField.nonNegSquare (R := R)
+  obtain ⟨_, _, hs⟩ := OurRealClosedField.nonNegSquare (R := R)
   obtain ⟨a, b, hab⟩ := complexRepresentation hsq gen z
-  obtain ⟨r, hr⟩ := nonneg_square_root (h) (add_nonneg (sq_nonneg a) (sq_nonneg b))
-  have hasqrsq := le_of_le_of_eq
-                  (le_add_of_nonneg_right (a := a ^ 2) (b := b ^ 2) (sq_nonneg b)) hr.2
-  have harabs := abs_le_of_sq_le_sq' hasqrsq hr.1
-  have hrpa := div_nonneg (neg_le_iff_add_nonneg.mp harabs.1) zero_le_two
-  rw [add_comm a r] at hrpa
-  have hrma := div_nonneg (sub_nonneg_of_le harabs.2) zero_le_two
-  obtain ⟨x, hx⟩ := h hrpa
-  obtain ⟨y, hy⟩ := h hrma
-  have hxsqmysq : x ^ 2 - y ^2 = a := by
-    rw [sq x, sq y, ← hx, ← hy]
-    ring
-  have h4xsqysq : 4 * x ^ 2 * y ^ 2 = b ^2 := by
-    calc
-      4 * x ^ 2 * y ^ 2 = r ^ 2 - a ^ 2 := by
-        rw [sq x, sq y, ← hx, ← hy]
-        ring
-      _ = b ^ 2 := (eq_sub_of_add_eq' hr.2).symm
-  have h2xyb : (2 * x * y - b) * (2 * x * y + b) = 0 := by
-    ring_nf
-    rw [← mul_rotate, h4xsqysq, sub_self (b ^ 2)]
-  rcases mul_eq_zero.mp h2xyb with ha | hb
-  · refine ⟨(algebraMap R C x + algebraMap R C y * i), ?_⟩
-    ring_nf
-    simp only [← map_mul, ← map_pow, hsq, mul_neg_one, ← map_neg, add_assoc, ← map_add,
-              ← sub_eq_add_neg, mul_comm (_ * i) 2, ← mul_assoc]
-    have h2 : (2 : C) = algebraMap R C 2 := (map_ofNat (algebraMap R C) 2).symm
-    rw [h2, ← map_mul, ← mul_assoc 2 x y]
-    have ha1 : 2 * x * y = b := sub_eq_zero.mp ha
-    rw [ha1, hxsqmysq, add_comm, ← mul_one (algebraMap R C a), ← Algebra.smul_def,
-        ← Algebra.smul_def]
-    exact hab
-  · refine ⟨(algebraMap R C x - algebraMap R C y * i),?_⟩
-    ring_nf
-    simp only [← map_mul, ← map_pow, hsq, mul_neg_one, ← map_neg, add_assoc, ← map_add,
-              ← sub_eq_add_neg, mul_comm (_ * i) 2, ← mul_assoc]
-    rw [← neg_mul, ← neg_mul]
-    have hneg2 : (-2 : C) = algebraMap R C (-2) := by simp only [map_neg, map_ofNat]
-    rw [hneg2, ← map_mul, ← mul_assoc (-2) x y]
-    have hb1 : - 2 * x * y = b := by linarith [hb]
-    rw [hb1, hxsqmysq, add_comm, ← mul_one (algebraMap R C a), ← Algebra.smul_def,
-        ← Algebra.smul_def]
-    exact hab
+  obtain ⟨x, y, h_diff_sq, h_prod⟩ := exists_sq_sub_sq_and_two_mul hs a b
+  refine ⟨x • 1 + y • i, ?_⟩
+  symm
+  rw [← sq]
+  calc
+    (x • 1 + y • i) ^ 2 = x ^ 2 • 1 + (2 * x * y) • i + y ^ 2 • i ^ 2 := by algebra
+    _ = (x ^ 2 - y ^ 2) • (1 : C) + (2 * x * y) • i := by rw [hsq]; algebra
+    _ = z := by rw [h_diff_sq, h_prod, hab.symm]
