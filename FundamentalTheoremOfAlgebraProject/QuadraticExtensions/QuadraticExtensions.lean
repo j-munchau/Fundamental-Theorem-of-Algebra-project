@@ -17,10 +17,9 @@ lemma quadratic_has_root
   let b := p.coeff 1
   let c := p.coeff 0
   have hp_eq : p = C a * X ^ 2 + C b * X + C c := by
-    conv_lhs => rw [p.as_sum_range_C_mul_X_pow]
-    rw [hdeg]
-    simp [Finset.sum_range_succ]
-    ring
+    simpa [hdeg, Finset.sum_range_succ, a, b, c,
+    add_comm, add_left_comm, add_assoc] using
+    p.as_sum_range_C_mul_X_pow
   have hp : p ≠ 0 := by
     intro hp
     simp [hp] at hdeg
