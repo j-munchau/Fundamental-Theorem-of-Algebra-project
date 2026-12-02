@@ -30,7 +30,8 @@ lemma quadratic_has_root
     exact leadingCoeff_ne_zero.mpr hp
   have h2 : (2 : K) ≠ 0 := NeZero.ne 2
   have h4 : (4 : K) ≠ 0 := by
-    rw [show (4 : K) = 2 * 2 by ring]
+    have h4_eq_2mul2 : (4 : K) = 2 * 2 := by ring
+    rw [h4_eq_2mul2]
     exact mul_ne_zero h2 h2
   obtain ⟨d, hd⟩ := hs (b ^ 2 - 4 * a * c)
   rw [← pow_two] at hd
